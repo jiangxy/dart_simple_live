@@ -24,6 +24,31 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Patch release signing config (fallback to debug keystore)
+        working-directory: simple_live_tv_app
+        run: |
+          python3 - << 'EOF'
+          import pathlib, re
+          p = pathlib.Path("android/app/build.gradle.kts")
+          txt = p.read_text(encoding="utf-8")
+          m = re.search(r"signingConfigs\s*\{", txt)
+          if m:
+              start, depth, i = m.start(), 0, m.end() - 1
+              while i < len(txt):
+                  if txt[i] == "{":
+                      depth += 1
+                  elif txt[i] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          txt = txt[:start] + txt[i + 1:]
+                          break
+                  i += 1
+          txt = re.sub(r'signingConfigs\.(?:getByName|findByName)\("release"\)', 'signingConfigs.getByName("debug")', txt)
+          txt = txt.replace('signingConfigs["release"]', 'signingConfigs.getByName("debug")')
+          p.write_text(txt, encoding="utf-8")
+          print("Patched build.gradle.kts successfully.")
+          EOF
+
       - name: Build Android TV APK (32-bit & 64-bit)
         working-directory: simple_live_tv_app
         run: |
